@@ -58,6 +58,47 @@
   color: var(--text-primary);
 }
 
+/* 导航菜单 */
+.nav-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  text-align: left;
+  background: none;
+  border: none;
+  width: 100%;
+}
+
+.nav-item:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background-color: var(--accent-primary);
+  color: white;
+}
+
+.nav-icon {
+  font-size: 18px;
+}
+
+.nav-label {
+  font-weight: 500;
+}
+
 .quick-actions {
   display: flex;
   flex-direction: column;
@@ -74,6 +115,10 @@
   color: var(--text-secondary);
   transition: all 0.2s ease;
   background-color: var(--bg-tertiary);
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
 }
 
 .quick-action-btn:hover {
@@ -108,11 +153,13 @@
   font-size: 12px;
   border-radius: 4px;
   transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
 }
 
 .input-actions button:first-child {
   background-color: var(--accent-primary);
-  color: var(--text-primary);
+  color: white;
 }
 
 .input-actions button:first-child:hover {
@@ -137,6 +184,7 @@
 .playlist-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 10px 12px;
   border-radius: 6px;
   cursor: pointer;
@@ -161,9 +209,16 @@
   font-size: 13px;
 }
 
+.playlist-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
 .playlist-icon {
   font-size: 14px;
-  margin-right: 10px;
 }
 
 .playlist-name {
@@ -182,18 +237,18 @@
   border-radius: 10px;
 }
 
-.playlist-item-actions {
+.playlist-actions {
   display: flex;
   gap: 4px;
   opacity: 0;
   transition: opacity 0.2s ease;
 }
 
-.playlist-item:hover .playlist-item-actions {
+.playlist-item:hover .playlist-actions {
   opacity: 1;
 }
 
-.item-action-btn {
+.playlist-action {
   width: 24px;
   height: 24px;
   border-radius: 4px;
@@ -202,35 +257,106 @@
   align-items: center;
   justify-content: center;
   transition: all 0.2s ease;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
-.item-action-btn:hover {
+.playlist-action:hover {
   background-color: var(--bg-tertiary);
-}
-
-.import-export-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.import-export-btn {
-  padding: 10px 12px;
-  font-size: 13px;
-  border-radius: 6px;
-  background-color: var(--bg-tertiary);
-  color: var(--text-secondary);
-  transition: all 0.2s ease;
-  text-align: center;
-}
-
-.import-export-btn:hover:not(:disabled) {
-  background-color: var(--bg-hover);
   color: var(--text-primary);
 }
 
-.import-export-btn:disabled {
-  opacity: 0.5;
+.playlist-action.delete:hover {
+  color: var(--error);
+}
+
+/* 正在播放区域 */
+.sidebar-now-playing {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid var(--border-color);
+  background-color: rgba(108, 92, 231, 0.1);
+}
+
+.now-playing-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.now-playing-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.now-playing-indicator {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+}
+
+.now-playing-indicator span {
+  width: 3px;
+  background-color: var(--accent-primary);
+  border-radius: 1px;
+  animation: soundbar 0.5s ease-in-out infinite alternate;
+}
+
+.now-playing-indicator span:nth-child(1) {
+  height: 8px;
+  animation-delay: 0s;
+}
+
+.now-playing-indicator span:nth-child(2) {
+  height: 14px;
+  animation-delay: 0.2s;
+}
+
+.now-playing-indicator span:nth-child(3) {
+  height: 10px;
+  animation-delay: 0.1s;
+}
+
+.now-playing-indicator:not(.playing) span {
+  animation: none;
+  height: 4px;
+}
+
+@keyframes soundbar {
+  0% {
+    transform: scaleY(0.5);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.now-playing-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.now-playing-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-playing-artist {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-footer {

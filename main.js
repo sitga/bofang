@@ -1,13 +1,37 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 let mainWindow;
+let miniPlayerWindow = null;
 
 const SUPPORTED_FORMATS = [
   '.mp3', '.aac', '.wav', '.flac', '.ogg', '.m4a',
   '.dsd', '.dff', '.dsf', '.alac', '.aiff', '.ape', '.wma'
 ];
+
+const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
+
+function loadConfig() {
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const data = fs.readFileSync(CONFIG_PATH, 'utf-8');
+      return JSON.parse(data);
+    }
+  } catch (err) {
+    console.error('Error loading config:', err);
+  }
+  return { scanDirectories: [], library: [] };
+}
+
+function saveConfig(config) {
+  try {
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving config:', err);
+  }
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -346,6 +370,268 @@ ipcMain.on('open-file-dialog', async () => {
 ipcMain.on('open-folder-dialog', async () => {
   await openFolder();
 });
+
+// ==================== 音乐库扫描与分类功能 ====================
+
+async function scanLibraryDirectory(dirPath) {
+  const files = [];
+  
+  async function scan(dir) {
+    try {
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await scan(fullPath);
+        } else if (entry.isFile()) {
+          const ext = path.extname(entry.name).toLowerCase();
+          if (SUPPORTED_FORMATS.includes(ext)) {
+            files.push(fullPath);
+          }
+        }
+      }
+    } catch (err) {
+      console.error(`Error scanning directory ${dir}:`, err);
+    }
+  }
+
+  await scan(dirPath);
+  return files;
+}
+
+async function getMusicMetadata(filePath) {
+  try {
+    const musicMetadata = require('music-metadata');
+    const metadata = await musicMetadata.parseFile(filePath);
+    return {
+      title: metadata.common.title || path.basename(filePath, path.extname(filePath)),
+      artist: metadata.common.artist || '未知艺术家',
+      album: metadata.common.album || '未知专辑',
+      genre: metadata.common.genre?.[0] || '未知流派',
+      year: metadata.common.year,
+      duration: metadata.format.duration,
+      cover: metadata.common.picture ? metadata.common.picture[0] : null
+    };
+  } catch (err) {
+    console.error('Error reading metadata:', err);
+    return {
+      title: path.basename(filePath, path.extname(filePath)),
+      artist: '未知艺术家',
+      album: '未知专辑',
+      genre: '未知流派',
+      duration: 0
+    };
+  }
+}
+
+ipcMain.handle('get-library-config', () => {
+  return loadConfig();
+});
+
+ipcMain.handle('save-library-config', (event, config) => {
+  saveConfig(config);
+});
+
+ipcMain.handle('scan-library-directories', async () => {
+  const config = loadConfig();
+  const allFiles = [];
+  
+  const directories = config.scanDirectories.length > 0 
+    ? config.scanDirectories 
+    : [path.join(os.homedir(), 'Music')];
+  
+  for (const dir of directories) {
+    if (fs.existsSync(dir)) {
+      const files = await scanLibraryDirectory(dir);
+      allFiles.push(...files);
+    }
+  }
+  
+  const library = [];
+  for (const filePath of allFiles) {
+    const metadata = await getMusicMetadata(filePath);
+    library.push({
+      id: generateId(),
+      path: filePath,
+      ...metadata,
+      addedAt: Date.now()
+    });
+  }
+  
+  config.library = library;
+  saveConfig(config);
+  
+  return library;
+});
+
+ipcMain.handle('add-scan-directory', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory']
+  });
+  
+  if (!result.canceled && result.filePaths.length > 0) {
+    const config = loadConfig();
+    const newDir = result.filePaths[0];
+    if (!config.scanDirectories.includes(newDir)) {
+      config.scanDirectories.push(newDir);
+      saveConfig(config);
+    }
+    return config.scanDirectories;
+  }
+  return null;
+});
+
+ipcMain.handle('remove-scan-directory', (event, dirPath) => {
+  const config = loadConfig();
+  config.scanDirectories = config.scanDirectories.filter(d => d !== dirPath);
+  saveConfig(config);
+  return config.scanDirectories;
+});
+
+// ==================== 歌词文件读取功能 ====================
+
+ipcMain.handle('read-lyrics-file', async (event, audioPath) => {
+  try {
+    const dir = path.dirname(audioPath);
+    const baseName = path.basename(audioPath, path.extname(audioPath));
+    const lrcPath = path.join(dir, baseName + '.lrc');
+    
+    if (fs.existsSync(lrcPath)) {
+      const content = await fs.promises.readFile(lrcPath, 'utf-8');
+      return { success: true, content, path: lrcPath };
+    }
+    
+    const files = await fs.promises.readdir(dir);
+    const lrcFile = files.find(f => f.toLowerCase().endsWith('.lrc') && 
+      f.toLowerCase().includes(baseName.toLowerCase()));
+    
+    if (lrcFile) {
+      const fullPath = path.join(dir, lrcFile);
+      const content = await fs.promises.readFile(fullPath, 'utf-8');
+      return { success: true, content, path: fullPath };
+    }
+    
+    return { success: false, error: '未找到歌词文件' };
+  } catch (err) {
+    console.error('Error reading lyrics file:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+// ==================== 迷你播放器窗口 ====================
+
+function createMiniPlayerWindow() {
+  if (miniPlayerWindow) {
+    miniPlayerWindow.focus();
+    return;
+  }
+  
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const { width, height } = primaryDisplay.workAreaSize;
+  
+  miniPlayerWindow = new BrowserWindow({
+    width: 320,
+    height: 80,
+    x: width - 340,
+    y: height - 100,
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    resizable: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+  
+  miniPlayerWindow.loadFile(path.join(__dirname, 'renderer', 'mini-player.html'));
+  
+  miniPlayerWindow.on('closed', () => {
+    miniPlayerWindow = null;
+  });
+  
+  miniPlayerWindow.setOpacity(0.9);
+}
+
+ipcMain.on('toggle-mini-player', () => {
+  if (miniPlayerWindow) {
+    miniPlayerWindow.close();
+    miniPlayerWindow = null;
+  } else {
+    createMiniPlayerWindow();
+  }
+});
+
+ipcMain.on('mini-player-control', (event, action) => {
+  if (mainWindow) {
+    mainWindow.webContents.send('mini-player-action', action);
+  }
+});
+
+ipcMain.handle('set-mini-player-opacity', (event, opacity) => {
+  if (miniPlayerWindow) {
+    miniPlayerWindow.setOpacity(opacity);
+  }
+});
+
+ipcMain.handle('set-mini-player-ignore-mouse', (event, ignore) => {
+  if (miniPlayerWindow) {
+    miniPlayerWindow.setIgnoreMouseEvents(ignore, { forward: true });
+  }
+});
+
+// ==================== ID3 标签编辑功能 ====================
+
+ipcMain.handle('update-audio-metadata', async (event, filePath, metadata) => {
+  try {
+    const NodeID3 = require('node-id3');
+    
+    const tags = {
+      title: metadata.title,
+      artist: metadata.artist,
+      album: metadata.album,
+      genre: metadata.genre
+    };
+    
+    if (metadata.cover && metadata.cover.data) {
+      tags.image = {
+        mime: metadata.cover.format,
+        type: {
+          id: 3,
+          name: 'front cover'
+        },
+        description: 'Cover',
+        imageBuffer: Buffer.from(metadata.cover.data)
+      };
+    }
+    
+    const success = NodeID3.write(tags, filePath);
+    
+    if (success) {
+      const newMetadata = await getMusicMetadata(filePath);
+      return { success: true, metadata: newMetadata };
+    } else {
+      return { success: false, error: '写入标签失败' };
+    }
+  } catch (err) {
+    console.error('Error updating metadata:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('batch-update-metadata', async (event, updates) => {
+  const results = [];
+  for (const { filePath, metadata } of updates) {
+    const result = await ipcMain.emit('update-audio-metadata', event, filePath, metadata);
+    results.push({ filePath, ...result });
+  }
+  return results;
+});
+
+// ==================== 应用生命周期 ====================
 
 app.whenReady().then(createWindow);
 

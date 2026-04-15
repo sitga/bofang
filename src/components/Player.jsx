@@ -56,8 +56,35 @@ const Player = () => {
       window.electronAPI.onPlayerPrev(() => playPrevTrack());
       window.electronAPI.onPlayerNext(() => playNextTrack(playMode));
       window.electronAPI.onPlayerStop(() => stop());
+
+      window.electronAPI.onMiniPlayerAction((action) => {
+        switch (action.action) {
+          case 'toggle':
+            togglePlay();
+            break;
+          case 'prev':
+            playPrevTrack();
+            break;
+          case 'next':
+            playNextTrack(playMode);
+            break;
+          case 'stop':
+            stop();
+            break;
+          case 'close':
+            break;
+          case 'mute':
+            toggleMute();
+            break;
+          case 'volume':
+            changeVolume(action.data);
+            break;
+          default:
+            break;
+        }
+      });
     }
-  }, [togglePlay, playPrevTrack, playNextTrack, stop, playMode]);
+  }, [togglePlay, playPrevTrack, playNextTrack, stop, playMode, toggleMute, changeVolume]);
 
   const formatTime = (seconds) => {
     if (isNaN(seconds) || seconds === Infinity) return '0:00';

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Player</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      background: transparent;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .mini-player {
+      width: 320px;
+      height: 80px;
+      background: linear-gradient(135deg, #1a1a2e 0%, #252540 100%);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      gap: 12px;
+      -webkit-app-region: drag;
+    }
+
+    .track-info {
+      flex: 1;
+      min-width: 0;
+      -webkit-app-region: no-drag;
+    }
+
+    .track-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-bottom: 4px;
+    }
+
+    .track-artist {
+      font-size: 11px;
+      color: #a0a0b0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .control-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(255, 255, 255, 0.1);
+      border: none;
+      border-radius: 50%;
+      color: #ffffff;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .control-btn:hover {
+      background-color: rgba(108, 92, 231, 0.8);
+      transform: scale(1.1);
+    }
+
+    .control-btn.play {
+      width: 40px;
+      height: 40px;
+      background-color: #6c5ce7;
+      font-size: 16px;
+    }
+
+    .control-btn.play:hover {
+      background-color: #7d6ff0;
+    }
+
+    .volume-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+      -webkit-app-region: no-drag;
+    }
+
+    .volume-btn {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      color: #a0a0b0;
+      font-size: 12px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .volume-btn:hover {
+      color: #ffffff;
+    }
+
+    .volume-slider {
+      width: 60px;
+      height: 4px;
+      background-color: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .volume-fill {
+      height: 100%;
+      background-color: #6c5ce7;
+      border-radius: 2px;
+      transition: width 0.1s;
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.2s;
+      -webkit-app-region: no-drag;
+    }
+
+    .mini-player:hover .close-btn {
+      opacity: 1;
+    }
+
+    .close-btn:hover {
+      color: #ffffff;
+    }
+
+    .progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 12px;
+      right: 12px;
+      height: 2px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 1px;
+      overflow: hidden;
+      -webkit-app-region: no-drag;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: #6c5ce7;
+      border-radius: 1px;
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+<body>
+  <div class="mini-player">
+    <button class="close-btn" id="closeBtn" title="关闭">×</button>
+    
+    <div class="track-info">
+      <div class="track-title" id="trackTitle">未播放</div>
+      <div class="track-artist" id="trackArtist">-</div>
+    </div>
+
+    <div class="controls">
+      <button class="control-btn" id="prevBtn" title="上一曲">⏮</button>
+      <button class="control-btn play" id="playBtn" title="播放/暂停">▶</button>
+      <button class="control-btn" id="nextBtn" title="下一曲">⏭</button>
+    </div>
+
+    <div class="volume-control">
+      <button class="volume-btn" id="muteBtn" title="静音">🔊</button>
+      <div class="volume-slider" id="volumeSlider">
+        <div class="volume-fill" id="volumeFill" style="width: 80%"></div>
+      </div>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <script>
+    let isPlaying = false;
+    let isMuted = false;
+    let volume = 0.8;
+    let progress = 0;
+
+    const trackTitle = document.getElementById('trackTitle');
+    const trackArtist = document.getElementById('trackArtist');
+    const playBtn = document.getElementById('playBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeFill = document.getElementById('volumeFill');
+    const progressFill = document.getElementById('progressFill');
+
+    function sendAction(action, data = null) {
+      if (window.electronAPI) {
+        window.electronAPI.miniPlayerControl({ action, data });
+      }
+    }
+
+    playBtn.addEventListener('click', () => {
+      sendAction('toggle');
+    });
+
+    prevBtn.addEventListener('click', () => {
+      sendAction('prev');
+    });
+
+    nextBtn.addEventListener('click', () => {
+      sendAction('next');
+    });
+
+    closeBtn.addEventListener('click', () => {
+      sendAction('close');
+    });
+
+    muteBtn.addEventListener('click', () => {
+      sendAction('mute');
+    });
+
+    volumeSlider.addEventListener('click', (e) => {
+      const rect = volumeSlider.getBoundingClientRect();
+      const percent = (e.clientX - rect.left) / rect.width;
+      sendAction('volume', Math.max(0, Math.min(1, percent)));
+    });
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      
+      if (data.type === 'update') {
+        if (data.title !== undefined) {
+          trackTitle.textContent = data.title || '未播放';
+        }
+        if (data.artist !== undefined) {
+          trackArtist.textContent = data.artist || '-';
+        }
+        if (data.isPlaying !== undefined) {
+          isPlaying = data.isPlaying;
+          playBtn.textContent = isPlaying ? '⏸' : '▶';
+        }
+        if (data.volume !== undefined) {
+          volume = data.volume;
+          volumeFill.style.width = `${volume * 100}%`;
+        }
+        if (data.isMuted !== undefined) {
+          isMuted = data.isMuted;
+          muteBtn.textContent = isMuted ? '🔇' : '🔊';
+        }
+        if (data.progress !== undefined) {
+          progress = data.progress;
+          progressFill.style.width = `${progress * 100}%`;
+        }
+      }
+    });
+
+    if (window.electronAPI) {
+      window.electronAPI.onMiniPlayerAction((action) => {
+        console.log('Mini player action:', action);
+      });
+    }
+  </script>
+</body>
+</html>
