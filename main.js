@@ -1,8 +1,17 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 let mainWindow;
+let miniWindow = null;
+let musicLibrary = {
+  tracks: [],
+  byArtist: {},
+  byAlbum: {},
+  byGenre: {},
+  scanDirectories: []
+};
 
 const SUPPORTED_FORMATS = [
   '.mp3', '.aac', '.wav', '.flac', '.ogg', '.m4a',
@@ -345,6 +354,303 @@ ipcMain.on('open-file-dialog', async () => {
 
 ipcMain.on('open-folder-dialog', async () => {
   await openFolder();
+});
+
+function getDefaultMusicFolder() {
+  return path.join(os.homedir(), 'Music');
+}
+
+async function scanMusicLibrary(directories) {
+  const allFiles = [];
+  
+  for (const dir of directories) {
+    if (fs.existsSync(dir)) {
+      const files = await scanFolder(dir);
+      allFiles.push(...files);
+    }
+  }
+  
+  return allFiles;
+}
+
+async function processTrackWithMetadata(filePath) {
+  try {
+    const stats = await fs.promises.stat(filePath);
+    const musicMetadata = require('music-metadata');
+    const metadata = await musicMetadata.parseFile(filePath);
+    
+    return {
+      id: generateId(),
+      path: filePath,
+      name: path.basename(filePath, path.extname(filePath)),
+      filename: path.basename(filePath),
+      ext: path.extname(filePath).toLowerCase(),
+      size: stats.size,
+      addedAt: Date.now(),
+      title: metadata.common.title || path.basename(filePath, path.extname(filePath)),
+      artist: metadata.common.artist || '未知艺术家',
+      album: metadata.common.album || '未知专辑',
+      genre: metadata.common.genre && metadata.common.genre.length > 0 ? metadata.common.genre[0] : '未知流派',
+      year: metadata.common.year,
+      duration: metadata.format.duration,
+      cover: metadata.common.picture ? metadata.common.picture[0] : null
+    };
+  } catch (err) {
+    console.error(`Error processing file ${filePath}:`, err);
+    const stats = await fs.promises.stat(filePath);
+    return {
+      id: generateId(),
+      path: filePath,
+      name: path.basename(filePath, path.extname(filePath)),
+      filename: path.basename(filePath),
+      ext: path.extname(filePath).toLowerCase(),
+      size: stats.size,
+      addedAt: Date.now(),
+      title: path.basename(filePath, path.extname(filePath)),
+      artist: '未知艺术家',
+      album: '未知专辑',
+      genre: '未知流派',
+      duration: null
+    };
+  }
+}
+
+function categorizeTracks(tracks) {
+  const byArtist = {};
+  const byAlbum = {};
+  const byGenre = {};
+  
+  for (const track of tracks) {
+    const artist = track.artist || '未知艺术家';
+    const album = track.album || '未知专辑';
+    const genre = track.genre || '未知流派';
+    
+    if (!byArtist[artist]) byArtist[artist] = [];
+    byArtist[artist].push(track);
+    
+    if (!byAlbum[album]) byAlbum[album] = [];
+    byAlbum[album].push(track);
+    
+    if (!byGenre[genre]) byGenre[genre] = [];
+    byGenre[genre].push(track);
+  }
+  
+  return { byArtist, byAlbum, byGenre };
+}
+
+ipcMain.handle('get-music-library', async () => {
+  return musicLibrary;
+});
+
+ipcMain.handle('scan-music-library', async (event, directories) => {
+  try {
+    const dirs = directories || [getDefaultMusicFolder()];
+    const files = await scanMusicLibrary(dirs);
+    
+    const tracks = [];
+    for (const file of files) {
+      const track = await processTrackWithMetadata(file);
+      tracks.push(track);
+    }
+    
+    const { byArtist, byAlbum, byGenre } = categorizeTracks(tracks);
+    
+    musicLibrary = {
+      tracks,
+      byArtist,
+      byAlbum,
+      byGenre,
+      scanDirectories: dirs,
+      lastScanned: Date.now()
+    };
+    
+    return musicLibrary;
+  } catch (err) {
+    console.error('Error scanning music library:', err);
+    return null;
+  }
+});
+
+ipcMain.handle('select-scan-directory', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory', 'multiSelections'],
+    title: '选择音乐扫描目录'
+  });
+  
+  if (!result.canceled && result.filePaths.length > 0) {
+    return result.filePaths;
+  }
+  return null;
+});
+
+ipcMain.handle('get-default-music-folder', () => {
+  return getDefaultMusicFolder();
+});
+
+function createMiniWindow() {
+  if (miniWindow) {
+    miniWindow.focus();
+    return miniWindow;
+  }
+  
+  miniWindow = new BrowserWindow({
+    width: 320,
+    height: 80,
+    frame: false,
+    alwaysOnTop: true,
+    transparent: true,
+    resizable: false,
+    skipTaskbar: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+  
+  miniWindow.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
+  
+  miniWindow.on('closed', () => {
+    miniWindow = null;
+  });
+  
+  return miniWindow;
+}
+
+ipcMain.handle('toggle-mini-player', async () => {
+  if (miniWindow) {
+    miniWindow.close();
+    miniWindow = null;
+    return false;
+  } else {
+    createMiniWindow();
+    return true;
+  }
+});
+
+ipcMain.handle('set-mini-player-opacity', async (event, opacity) => {
+  if (miniWindow) {
+    miniWindow.setOpacity(Math.max(0.1, Math.min(1, opacity)));
+    return true;
+  }
+  return false;
+});
+
+ipcMain.handle('set-mini-player-click-through', async (event, enabled) => {
+  if (miniWindow) {
+    miniWindow.setIgnoreMouseEvents(enabled, { forward: true });
+    return true;
+  }
+  return false;
+});
+
+ipcMain.on('mini-player-control', (event, action) => {
+  if (mainWindow) {
+    mainWindow.webContents.send(`player-${action}`);
+  }
+});
+
+ipcMain.on('update-mini-player', (event, data) => {
+  if (miniWindow) {
+    miniWindow.webContents.send('mini-player-update', data);
+  }
+});
+
+ipcMain.handle('read-lrc-file', async (event, audioPath) => {
+  try {
+    const lrcPath = audioPath.replace(/\.[^.]+$/, '.lrc');
+    
+    if (fs.existsSync(lrcPath)) {
+      const content = await fs.promises.readFile(lrcPath, 'utf-8');
+      return { success: true, content, path: lrcPath };
+    }
+    
+    const altLrcPath = audioPath.replace(/\.[^.]+$/, '.LRC');
+    if (fs.existsSync(altLrcPath)) {
+      const content = await fs.promises.readFile(altLrcPath, 'utf-8');
+      return { success: true, content, path: altLrcPath };
+    }
+    
+    return { success: false, error: 'No LRC file found' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('read-audio-tags', async (event, filePath) => {
+  try {
+    const musicMetadata = require('music-metadata');
+    const metadata = await musicMetadata.parseFile(filePath);
+    
+    return {
+      success: true,
+      tags: {
+        title: metadata.common.title || '',
+        artist: metadata.common.artist || '',
+        album: metadata.common.album || '',
+        genre: metadata.common.genre && metadata.common.genre.length > 0 ? metadata.common.genre[0] : '',
+        year: metadata.common.year || '',
+        cover: metadata.common.picture ? metadata.common.picture[0] : null
+      }
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('write-audio-tags', async (event, filePath, tags) => {
+  try {
+    const NodeID3 = require('node-id3');
+    
+    const tagsToWrite = {};
+    if (tags.title) tagsToWrite.title = tags.title;
+    if (tags.artist) tagsToWrite.artist = tags.artist;
+    if (tags.album) tagsToWrite.album = tags.album;
+    if (tags.genre) tagsToWrite.genre = tags.genre;
+    if (tags.year) tagsToWrite.year = tags.year.toString();
+    if (tags.cover) {
+      tagsToWrite.image = {
+        mime: tags.cover.format,
+        type: { id: 3, name: 'front cover' },
+        imageBuffer: Buffer.from(tags.cover.data)
+      };
+    }
+    
+    const success = NodeID3.write(tagsToWrite, filePath);
+    return { success: !!success };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('batch-write-audio-tags', async (event, files) => {
+  const results = [];
+  const NodeID3 = require('node-id3');
+  
+  for (const file of files) {
+    try {
+      const tagsToWrite = {};
+      if (file.tags.title) tagsToWrite.title = file.tags.title;
+      if (file.tags.artist) tagsToWrite.artist = file.tags.artist;
+      if (file.tags.album) tagsToWrite.album = file.tags.album;
+      if (file.tags.genre) tagsToWrite.genre = file.tags.genre;
+      if (file.tags.year) tagsToWrite.year = file.tags.year.toString();
+      if (file.tags.cover) {
+        tagsToWrite.image = {
+          mime: file.tags.cover.format,
+          type: { id: 3, name: 'front cover' },
+          imageBuffer: Buffer.from(file.tags.cover.data)
+        };
+      }
+      
+      const success = NodeID3.write(tagsToWrite, file.path);
+      results.push({ path: file.path, success: !!success });
+    } catch (err) {
+      results.push({ path: file.path, success: false, error: err.message });
+    }
+  }
+  
+  return results;
 });
 
 app.whenReady().then(createWindow);

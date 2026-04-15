@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Player from './components/Player';
 import Playlist from './components/Playlist';
 import Sidebar from './components/Sidebar';
-import { PlayerProvider } from './context/PlayerContext';
+import MusicLibrary from './components/MusicLibrary';
+import Lyrics from './components/Lyrics';
+import Visualizer from './components/Visualizer';
+import TagEditor from './components/TagEditor';
+import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { PlaylistProvider } from './context/PlaylistContext';
 import './styles/App.css';
 
@@ -11,9 +15,34 @@ const SUPPORTED_FORMATS = [
   '.dsd', '.dff', '.dsf', '.alac', '.aiff', '.ape', '.wma'
 ];
 
+const MiniPlayerSync = () => {
+  const { currentTrack, isPlaying, currentTime, duration, volume, metadata } = usePlayer();
+
+  useEffect(() => {
+    if (window.electronAPI) {
+      const progress = duration ? (currentTime / duration) * 100 : 0;
+      window.electronAPI.updateMiniPlayer({
+        title: metadata?.title || currentTrack?.name,
+        artist: metadata?.artist || currentTrack?.artist || '未知艺术家',
+        cover: metadata?.cover,
+        progress,
+        isPlaying,
+        volume
+      });
+    }
+  }, [currentTrack, isPlaying, currentTime, duration, volume, metadata]);
+
+  return null;
+};
+
 function App() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [showMusicLibrary, setShowMusicLibrary] = useState(false);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [showVisualizer, setShowVisualizer] = useState(false);
+  const [showTagEditor, setShowTagEditor] = useState(false);
+  const [miniPlayerOpen, setMiniPlayerOpen] = useState(false);
 
   useEffect(() => {
     const handleDragOver = (e) => {
@@ -82,10 +111,37 @@ function App() {
     setIsLoading(false);
   };
 
+  const handleToggleMiniPlayer = async () => {
+    if (window.electronAPI) {
+      const isOpen = await window.electronAPI.toggleMiniPlayer();
+      setMiniPlayerOpen(isOpen);
+    }
+  };
+
+  useEffect(() => {
+    const handleOpenMusicLibrary = () => setShowMusicLibrary(true);
+    const handleOpenLyrics = () => setShowLyrics(true);
+    const handleOpenVisualizer = () => setShowVisualizer(true);
+    const handleOpenTagEditor = () => setShowTagEditor(true);
+
+    window.addEventListener('open-music-library', handleOpenMusicLibrary);
+    window.addEventListener('open-lyrics', handleOpenLyrics);
+    window.addEventListener('open-visualizer', handleOpenVisualizer);
+    window.addEventListener('open-tag-editor', handleOpenTagEditor);
+
+    return () => {
+      window.removeEventListener('open-music-library', handleOpenMusicLibrary);
+      window.removeEventListener('open-lyrics', handleOpenLyrics);
+      window.removeEventListener('open-visualizer', handleOpenVisualizer);
+      window.removeEventListener('open-tag-editor', handleOpenTagEditor);
+    };
+  }, []);
+
   return (
     <PlayerProvider>
       <PlaylistProvider>
         <div className="app">
+          <MiniPlayerSync />
           {isDragOver && (
             <div className="drag-overlay">
               <div className="drag-content">
@@ -100,12 +156,32 @@ function App() {
             </div>
           )}
           <div className="app-container">
-            <Sidebar />
+            <Sidebar 
+              onOpenMusicLibrary={() => setShowMusicLibrary(true)}
+              onOpenLyrics={() => setShowLyrics(true)}
+              onOpenVisualizer={() => setShowVisualizer(true)}
+              onOpenTagEditor={() => setShowTagEditor(true)}
+              onToggleMiniPlayer={handleToggleMiniPlayer}
+              miniPlayerOpen={miniPlayerOpen}
+            />
             <main className="main-content">
               <Playlist />
             </main>
           </div>
           <Player />
+
+          {showMusicLibrary && (
+            <MusicLibrary onClose={() => setShowMusicLibrary(false)} />
+          )}
+          {showLyrics && (
+            <Lyrics onClose={() => setShowLyrics(false)} />
+          )}
+          {showVisualizer && (
+            <Visualizer onClose={() => setShowVisualizer(false)} />
+          )}
+          {showTagEditor && (
+            <TagEditor onClose={() => setShowTagEditor(false)} />
+          )}
         </div>
       </PlaylistProvider>
     </PlayerProvider>
