@@ -2,14 +2,62 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Player from './components/Player';
 import Playlist from './components/Playlist';
 import Sidebar from './components/Sidebar';
+import Library from './components/Library';
+import Lyrics from './components/Lyrics';
+import Visualizer from './components/Visualizer';
+import MetadataEditor from './components/MetadataEditor';
 import { PlayerProvider } from './context/PlayerContext';
 import { PlaylistProvider } from './context/PlaylistContext';
+import { LibraryProvider, useLibrary } from './context/LibraryContext';
+import { LyricsProvider } from './context/LyricsContext';
+import { VisualizerProvider } from './context/VisualizerContext';
 import './styles/App.css';
 
 const SUPPORTED_FORMATS = [
   '.mp3', '.aac', '.wav', '.flac', '.ogg', '.m4a',
   '.dsd', '.dff', '.dsf', '.alac', '.aiff', '.ape', '.wma'
 ];
+
+const MainContent = () => {
+  const [activeTab, setActiveTab] = useState('playlist');
+  const [editingTrack, setEditingTrack] = useState(null);
+  const { library, updateTrackMetadata } = useLibrary();
+
+  const handleEditTrack = useCallback((track) => {
+    setEditingTrack(track);
+  }, []);
+
+  const handleCloseEditor = useCallback(() => {
+    setEditingTrack(null);
+  }, []);
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'playlist':
+        return <Playlist onEditTrack={handleEditTrack} />;
+      case 'library':
+        return <Library />;
+      case 'lyrics':
+        return <Lyrics />;
+      case 'visualizer':
+        return <Visualizer />;
+      default:
+        return <Playlist onEditTrack={handleEditTrack} />;
+    }
+  };
+
+  return (
+    <>
+      <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <main className="main-content">
+        {renderContent()}
+      </main>
+      {editingTrack && (
+        <MetadataEditor track={editingTrack} onClose={handleCloseEditor} />
+      )}
+    </>
+  );
+};
 
 function App() {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -85,28 +133,31 @@ function App() {
   return (
     <PlayerProvider>
       <PlaylistProvider>
-        <div className="app">
-          {isDragOver && (
-            <div className="drag-overlay">
-              <div className="drag-content">
-                <span className="drag-icon">🎵</span>
-                <span className="drag-text">拖放音乐文件到这里</span>
+        <LibraryProvider>
+          <LyricsProvider>
+            <VisualizerProvider>
+              <div className="app">
+                {isDragOver && (
+                  <div className="drag-overlay">
+                    <div className="drag-content">
+                      <span className="drag-icon">🎵</span>
+                      <span className="drag-text">拖放音乐文件到这里</span>
+                    </div>
+                  </div>
+                )}
+                {isLoading && (
+                  <div className="loading-overlay">
+                    <div className="loading-spinner"></div>
+                  </div>
+                )}
+                <div className="app-container">
+                  <MainContent />
+                </div>
+                <Player />
               </div>
-            </div>
-          )}
-          {isLoading && (
-            <div className="loading-overlay">
-              <div className="loading-spinner"></div>
-            </div>
-          )}
-          <div className="app-container">
-            <Sidebar />
-            <main className="main-content">
-              <Playlist />
-            </main>
-          </div>
-          <Player />
-        </div>
+            </VisualizerProvider>
+          </LyricsProvider>
+        </LibraryProvider>
       </PlaylistProvider>
     </PlayerProvider>
   );
