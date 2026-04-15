@@ -1,0 +1,188 @@
+.visualizer-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.visualizer-container.fullscreen {
+  background: #0a0a12;
+}
+
+.visualizer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-color);
+  background-color: rgba(15, 15, 26, 0.8);
+  backdrop-filter: blur(10px);
+  z-index: 10;
+}
+
+.visualizer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.visualizer-info h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.visualizer-track {
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 400px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visualizer-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.type-selector {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--bg-tertiary);
+  border-radius: 8px;
+}
+
+.type-btn {
+  padding: 8px 16px;
+  font-size: 12px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+}
+
+.type-btn:hover {
+  color: var(--text-primary);
+}
+
+.type-btn.active {
+  background-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.color-selector {
+  display: flex;
+  gap: 6px;
+}
+
+.color-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.color-btn:hover {
+  transform: scale(1.1);
+}
+
+.color-btn.active {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 10px currentColor;
+}
+
+.visualizer-controls .control-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.visualizer-controls .control-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.close-btn:hover {
+  background-color: var(--error);
+}
+
+.visualizer-canvas-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.visualizer-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.visualizer-empty,
+.visualizer-paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-secondary);
+  z-index: 5;
+}
+
+.empty-icon,
+.paused-icon {
+  font-size: 64px;
+  opacity: 0.5;
+}
+
+.visualizer-paused .paused-icon {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.1);
+  }
+}
+
+.visualizer-container.fullscreen .visualizer-header {
+  opacity: 0;
+  transform: translateY(-100%);
+  transition: all 0.3s ease;
+}
+
+.visualizer-container.fullscreen:hover .visualizer-header {
+  opacity: 1;
+  transform: translateY(0);
+}

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Player</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-primary: rgba(15, 15, 26, 0.95);
+      --bg-secondary: rgba(26, 26, 46, 0.95);
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0b0;
+      --accent-primary: #6c5ce7;
+      --accent-secondary: #a29bfe;
+      --border-color: rgba(58, 58, 90, 0.5);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: transparent;
+      color: var(--text-primary);
+      overflow: hidden;
+      user-select: none;
+      -webkit-app-region: drag;
+    }
+
+    .mini-player {
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      padding: 10px 16px;
+      gap: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .cover-container {
+      width: 50px;
+      height: 50px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cover-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .cover-placeholder {
+      font-size: 20px;
+    }
+
+    .track-info {
+      flex: 1;
+      min-width: 0;
+      -webkit-app-region: no-drag;
+    }
+
+    .track-title {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .track-artist {
+      font-size: 10px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 3px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+      border-radius: 2px;
+      transition: width 0.1s linear;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      -webkit-app-region: no-drag;
+    }
+
+    .control-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .control-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .control-btn.play-btn {
+      background-color: var(--accent-primary);
+    }
+
+    .control-btn.play-btn:hover {
+      background-color: var(--accent-secondary);
+    }
+
+    .volume-control {
+      position: relative;
+      -webkit-app-region: no-drag;
+    }
+
+    .volume-slider {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 30px;
+      height: 80px;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      padding: 8px 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .volume-control:hover .volume-slider {
+      display: flex;
+    }
+
+    .volume-track {
+      width: 4px;
+      height: 60px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .volume-fill {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      background: var(--accent-primary);
+      border-radius: 2px;
+      transition: height 0.1s ease;
+    }
+
+    .volume-handle {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 10px;
+      background: var(--text-primary);
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="mini-player">
+    <div class="cover-container">
+      <span class="cover-placeholder">🎵</span>
+    </div>
+    <div class="track-info">
+      <div class="track-title">未选择曲目</div>
+      <div class="track-artist">未知艺术家</div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width: 0%"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="control-btn prev-btn" title="上一曲">⏮</button>
+      <button class="control-btn play-btn" title="播放">▶</button>
+      <button class="control-btn next-btn" title="下一曲">⏭</button>
+      <div class="volume-control">
+        <button class="control-btn volume-btn" title="音量">🔊</button>
+        <div class="volume-slider">
+          <div class="volume-track">
+            <div class="volume-fill" style="height: 80%"></div>
+            <div class="volume-handle" style="bottom: 80%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const coverContainer = document.querySelector('.cover-container');
+    const trackTitle = document.querySelector('.track-title');
+    const trackArtist = document.querySelector('.track-artist');
+    const progressFill = document.querySelector('.progress-fill');
+    const playBtn = document.querySelector('.play-btn');
+    const prevBtn = document.querySelector('.prev-btn');
+    const nextBtn = document.querySelector('.next-btn');
+    const volumeBtn = document.querySelector('.volume-btn');
+    const volumeTrack = document.querySelector('.volume-track');
+    const volumeFill = document.querySelector('.volume-fill');
+    const volumeHandle = document.querySelector('.volume-handle');
+
+    let currentVolume = 0.8;
+    let isPlaying = false;
+
+    function sendControl(action) {
+      if (window.electronAPI) {
+        window.electronAPI.miniPlayerControl(action);
+      }
+    }
+
+    playBtn.addEventListener('click', () => {
+      sendControl('toggle');
+    });
+
+    prevBtn.addEventListener('click', () => {
+      sendControl('prev');
+    });
+
+    nextBtn.addEventListener('click', () => {
+      sendControl('next');
+    });
+
+    volumeTrack.addEventListener('click', (e) => {
+      const rect = volumeTrack.getBoundingClientRect();
+      const percent = 1 - (e.clientY - rect.top) / rect.height;
+      currentVolume = Math.max(0, Math.min(1, percent));
+      updateVolumeUI();
+    });
+
+    function updateVolumeUI() {
+      volumeFill.style.height = `${currentVolume * 100}%`;
+      volumeHandle.style.bottom = `${currentVolume * 100}%`;
+      
+      if (currentVolume === 0) {
+        volumeBtn.textContent = '🔇';
+      } else if (currentVolume < 0.5) {
+        volumeBtn.textContent = '🔉';
+      } else {
+        volumeBtn.textContent = '🔊';
+      }
+    }
+
+    function updateCover(cover) {
+      if (cover && cover.data) {
+        const base64 = btoa(
+          new Uint8Array(cover.data).reduce((data, byte) => data + String.fromCharCode(byte), '')
+        );
+        coverContainer.innerHTML = `<img src="data:${cover.format};base64,${base64}" alt="Cover" />`;
+      } else {
+        coverContainer.innerHTML = '<span class="cover-placeholder">🎵</span>';
+      }
+    }
+
+    if (window.electronAPI) {
+      window.electronAPI.onMiniPlayerUpdate((data) => {
+        if (data.title) trackTitle.textContent = data.title;
+        if (data.artist) trackArtist.textContent = data.artist;
+        if (data.cover) updateCover(data.cover);
+        if (data.progress !== undefined) progressFill.style.width = `${data.progress}%`;
+        if (data.isPlaying !== undefined) {
+          isPlaying = data.isPlaying;
+          playBtn.textContent = isPlaying ? '⏸' : '▶';
+        }
+        if (data.volume !== undefined) {
+          currentVolume = data.volume;
+          updateVolumeUI();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

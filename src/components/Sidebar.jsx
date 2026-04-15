@@ -2,7 +2,14 @@ import React, { useState, useCallback } from 'react';
 import { usePlaylist } from '../context/PlaylistContext';
 import './Sidebar.css';
 
-const Sidebar = () => {
+const Sidebar = ({ 
+  onOpenMusicLibrary, 
+  onOpenLyrics, 
+  onOpenVisualizer, 
+  onOpenTagEditor,
+  onToggleMiniPlayer,
+  miniPlayerOpen
+}) => {
   const {
     playlists,
     activePlaylistId,
@@ -55,12 +62,6 @@ const Sidebar = () => {
     }
   };
 
-  const handleExportCurrentQueue = () => {
-    if (queue.length > 0 && window.electronAPI) {
-      window.electronAPI.openFileDialog();
-    }
-  };
-
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
@@ -85,6 +86,49 @@ const Sidebar = () => {
           >
             <span className="action-icon">📁</span>
             <span>打开文件夹</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="sidebar-section">
+        <div className="section-header">
+          <h3>扩展功能</h3>
+        </div>
+        <div className="extension-actions">
+          <button 
+            className="extension-btn"
+            onClick={onOpenMusicLibrary}
+          >
+            <span className="action-icon">📚</span>
+            <span>音乐库</span>
+          </button>
+          <button 
+            className="extension-btn"
+            onClick={onOpenLyrics}
+          >
+            <span className="action-icon">🎤</span>
+            <span>歌词</span>
+          </button>
+          <button 
+            className="extension-btn"
+            onClick={onOpenVisualizer}
+          >
+            <span className="action-icon">📊</span>
+            <span>频谱</span>
+          </button>
+          <button 
+            className="extension-btn"
+            onClick={onOpenTagEditor}
+          >
+            <span className="action-icon">✏️</span>
+            <span>标签编辑</span>
+          </button>
+          <button 
+            className={`extension-btn ${miniPlayerOpen ? 'active' : ''}`}
+            onClick={onToggleMiniPlayer}
+          >
+            <span className="action-icon">🖼️</span>
+            <span>迷你播放器</span>
           </button>
         </div>
       </div>
