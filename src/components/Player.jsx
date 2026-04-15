@@ -3,7 +3,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { usePlaylist } from '../context/PlaylistContext';
 import './Player.css';
 
-const Player = () => {
+const Player = ({ onToggleMiniMode, showLyrics, onToggleLyrics, onEditTags }) => {
   const {
     currentTrack,
     isPlaying,
@@ -22,7 +22,8 @@ const Player = () => {
     toggleMute,
     cyclePlayMode,
     playTrack,
-    setCurrentTrack
+    setCurrentTrack,
+    audioElement
   } = usePlayer();
 
   const { playNextTrack, playPrevTrack } = usePlaylist();
@@ -56,8 +57,9 @@ const Player = () => {
       window.electronAPI.onPlayerPrev(() => playPrevTrack());
       window.electronAPI.onPlayerNext(() => playNextTrack(playMode));
       window.electronAPI.onPlayerStop(() => stop());
+      window.electronAPI.onPlayerVolume((volume) => changeVolume(volume));
     }
-  }, [togglePlay, playPrevTrack, playNextTrack, stop, playMode]);
+  }, [togglePlay, playPrevTrack, playNextTrack, stop, playMode, changeVolume]);
 
   const formatTime = (seconds) => {
     if (isNaN(seconds) || seconds === Infinity) return '0:00';
@@ -193,6 +195,31 @@ const Player = () => {
           </div>
         </div>
         <span className="volume-text">{Math.round((isMuted ? 0 : volume) * 100)}%</span>
+      </div>
+
+      <div className="player-extra-controls">
+        <button 
+          className="control-btn extra-btn" 
+          onClick={onToggleLyrics}
+          title={showLyrics ? '隐藏歌词' : '显示歌词'}
+        >
+          {showLyrics ? '📝' : '📄'}
+        </button>
+        <button 
+          className="control-btn extra-btn" 
+          onClick={() => currentTrack && onEditTags && onEditTags(currentTrack)}
+          title="编辑标签"
+          disabled={!currentTrack}
+        >
+          🏷️
+        </button>
+        <button 
+          className="control-btn extra-btn mini-mode-btn"
+          onClick={onToggleMiniMode}
+          title="迷你窗口模式"
+        >
+          🖼️
+        </button>
       </div>
     </div>
   );

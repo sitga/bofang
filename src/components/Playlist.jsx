@@ -3,7 +3,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { usePlaylist } from '../context/PlaylistContext';
 import './Playlist.css';
 
-const Playlist = () => {
+const Playlist = ({ onEditTags }) => {
   const { currentTrack, isPlaying, playTrack, metadata } = usePlayer();
   const {
     queue,
@@ -159,6 +159,12 @@ const Playlist = () => {
           </div>
           <div className="context-menu-item" onClick={() => handleRemoveTrack(contextMenu.index)}>
             从列表中移除
+          </div>
+          <div className="context-menu-item" onClick={() => {
+            onEditTags && onEditTags(contextMenu.track);
+            closeContextMenu();
+          }}>
+            编辑标签信息
           </div>
           <div className="context-menu-divider"></div>
           <div className="context-menu-item">

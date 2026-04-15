@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { usePlaylist } from '../context/PlaylistContext';
 import './Sidebar.css';
 
-const Sidebar = () => {
+const Sidebar = ({ activeView, onViewChange }) => {
   const {
     playlists,
     activePlaylistId,
@@ -69,6 +69,28 @@ const Sidebar = () => {
 
       <div className="sidebar-section">
         <div className="section-header">
+          <h3>导航</h3>
+        </div>
+        <div className="nav-actions">
+          <button 
+            className={`nav-action-btn ${activeView === 'playlist' ? 'active' : ''}`}
+            onClick={() => onViewChange('playlist')}
+          >
+            <span className="action-icon">📋</span>
+            <span>播放队列</span>
+          </button>
+          <button 
+            className={`nav-action-btn ${activeView === 'library' ? 'active' : ''}`}
+            onClick={() => onViewChange('library')}
+          >
+            <span className="action-icon">📚</span>
+            <span>音乐库</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="sidebar-section">
+        <div className="section-header">
           <h3>快捷操作</h3>
         </div>
         <div className="quick-actions">
@@ -85,6 +107,14 @@ const Sidebar = () => {
           >
             <span className="action-icon">📁</span>
             <span>打开文件夹</span>
+          </button>
+          <button 
+            className="quick-action-btn mini-window-btn"
+            onClick={() => window.electronAPI?.miniWindowOpen()}
+            title="切换到迷你窗口模式"
+          >
+            <span className="action-icon">🖼️</span>
+            <span>迷你模式</span>
           </button>
         </div>
       </div>

@@ -195,6 +195,7 @@ export const PlayerProvider = ({ children }) => {
     playModeLabels,
     metadata,
     isLoading,
+    audioElement: audioRef.current,
     audioRef,
     analyserRef,
     playTrack,
@@ -207,7 +208,8 @@ export const PlayerProvider = ({ children }) => {
     initAudioContext,
     getAudioData,
     setCurrentTrack,
-    setIsPlaying
+    setIsPlaying,
+    setMetadata
   };
 
   return (
