@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LMusic Mini Player</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-app-region: drag;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: rgba(26, 26, 46, 0.95);
+      backdrop-filter: blur(20px);
+      color: #fff;
+      border-radius: 16px;
+      border: 1px solid rgba(74, 74, 255, 0.3);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .mini-player {
+      width: 320px;
+      height: 120px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .track-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      -webkit-app-region: drag;
+    }
+
+    .track-cover {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4a4aff, #6a6aff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .track-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .track-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .track-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .track-artist {
+      font-size: 12px;
+      color: #888;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      -webkit-app-region: no-drag;
+    }
+
+    .control-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .control-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(74, 74, 255, 0.2);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      -webkit-app-region: no-drag;
+    }
+
+    .control-btn:hover {
+      background: rgba(74, 74, 255, 0.4);
+    }
+
+    .control-btn.play-btn {
+      background: linear-gradient(135deg, #4a4aff, #6a6aff);
+      transform: scale(1.1);
+    }
+
+    .control-btn.play-btn:hover {
+      transform: scale(1.15);
+    }
+
+    .volume-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .volume-icon {
+      font-size: 14px;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+
+    .volume-bar {
+      width: 60px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+
+    .volume-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4a4aff, #6a6aff);
+      border-radius: 2px;
+      transition: width 0.1s;
+    }
+
+    .window-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .window-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      -webkit-app-region: no-drag;
+    }
+
+    .window-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .window-btn.restore-btn {
+      background: linear-gradient(135deg, #4a4aff, #6a6aff);
+    }
+
+    .settings-panel {
+      position: absolute;
+      bottom: 100%;
+      right: 12px;
+      background: rgba(30, 30, 50, 0.98);
+      border: 1px solid rgba(74, 74, 255, 0.3);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 8px;
+      display: none;
+      z-index: 100;
+      min-width: 180px;
+      -webkit-app-region: no-drag;
+    }
+
+    .settings-panel.show {
+      display: block;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .setting-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .setting-label {
+      font-size: 12px;
+      color: #888;
+    }
+
+    .setting-slider {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .setting-slider-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4a4aff, #6a6aff);
+      border-radius: 3px;
+    }
+
+    .setting-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .checkbox {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(74, 74, 255, 0.5);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .checkbox.checked {
+      background: #4a4aff;
+    }
+  </style>
+</head>
+<body>
+  <div class="mini-player">
+    <div class="track-info">
+      <div class="track-cover" id="trackCover">
+        <span>🎵</span>
+      </div>
+      <div class="track-details">
+        <div class="track-name" id="trackName">未选择曲目</div>
+        <div class="track-artist" id="trackArtist">--</div>
+      </div>
+    </div>
+    
+    <div class="controls">
+      <div class="control-buttons">
+        <button class="control-btn" id="prevBtn" title="上一曲">⏮</button>
+        <button class="control-btn play-btn" id="playBtn" title="播放/暂停">▶</button>
+        <button class="control-btn" id="nextBtn" title="下一曲">⏭</button>
+      </div>
+      
+      <div class="volume-control">
+        <span class="volume-icon" id="volumeIcon">🔊</span>
+        <div class="volume-bar" id="volumeBar">
+          <div class="volume-fill" id="volumeFill" style="width: 70%"></div>
+        </div>
+      </div>
+      
+      <div class="window-controls">
+        <button class="window-btn" id="settingsBtn" title="设置">⚙️</button>
+        <button class="window-btn restore-btn" id="restoreBtn" title="还原窗口">⛶</button>
+      </div>
+    </div>
+
+    <div class="settings-panel" id="settingsPanel">
+      <div class="setting-item">
+        <span class="setting-label">窗口透明度: <span id="opacityValue">90%</span></span>
+        <div class="setting-slider" id="opacitySlider">
+          <div class="setting-slider-fill" style="width: 90%"></div>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-checkbox" id="clickThroughCheckbox">
+          <div class="checkbox" id="clickThroughCheck"></div>
+          <span class="setting-label">鼠标穿透</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ipcRenderer = window.electronAPI;
+
+    const playBtn = document.getElementById('playBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restoreBtn = document.getElementById('restoreBtn');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const volumeBar = document.getElementById('volumeBar');
+    const volumeFill = document.getElementById('volumeFill');
+    const opacitySlider = document.getElementById('opacitySlider');
+    const opacityValue = document.getElementById('opacityValue');
+    const clickThroughCheckbox = document.getElementById('clickThroughCheckbox');
+    const clickThroughCheck = document.getElementById('clickThroughCheck');
+
+    let isPlaying = false;
+    let currentVolume = 0.7;
+    let opacity = 90;
+    let clickThrough = false;
+
+    playBtn.addEventListener('click', () => {
+      ipcRenderer.miniPlayerToggle();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      ipcRenderer.miniPlayerPrev();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      ipcRenderer.miniPlayerNext();
+    });
+
+    restoreBtn.addEventListener('click', () => {
+      ipcRenderer.miniWindowClose();
+    });
+
+    settingsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      settingsPanel.classList.toggle('show');
+    });
+
+    document.addEventListener('click', () => {
+      settingsPanel.classList.remove('show');
+    });
+
+    volumeBar.addEventListener('click', (e) => {
+      const rect = volumeBar.getBoundingClientRect();
+      const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      currentVolume = percent;
+      volumeFill.style.width = `${percent * 100}%`;
+      ipcRenderer.miniVolumeChange(percent);
+      
+      const volumeIcon = document.getElementById('volumeIcon');
+      volumeIcon.textContent = percent === 0 ? '🔇' : percent < 0.5 ? '🔉' : '🔊';
+    });
+
+    opacitySlider.addEventListener('click', (e) => {
+      const rect = opacitySlider.getBoundingClientRect();
+      const percent = Math.max(30, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+      opacity = percent;
+      opacitySlider.querySelector('.setting-slider-fill').style.width = `${percent}%`;
+      opacityValue.textContent = `${percent}%`;
+      ipcRenderer.miniSetOpacity(percent);
+    });
+
+    clickThroughCheckbox.addEventListener('click', () => {
+      clickThrough = !clickThrough;
+      clickThroughCheck.classList.toggle('checked', clickThrough);
+      clickThroughCheck.textContent = clickThrough ? '✓' : '';
+      ipcRenderer.miniSetClickThrough(clickThrough);
+    });
+  </script>
+</body>
+</html>

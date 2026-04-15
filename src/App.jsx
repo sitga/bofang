@@ -2,9 +2,17 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Player from './components/Player';
 import Playlist from './components/Playlist';
 import Sidebar from './components/Sidebar';
+import Library from './components/Library';
+import Lyrics from './components/Lyrics';
+import SpectrumVisualizer from './components/SpectrumVisualizer';
+import TagEditor from './components/TagEditor';
 import { PlayerProvider } from './context/PlayerContext';
 import { PlaylistProvider } from './context/PlaylistContext';
 import './styles/App.css';
+import './components/Library.css';
+import './components/Lyrics.css';
+import './components/SpectrumVisualizer.css';
+import './components/TagEditor.css';
 
 const SUPPORTED_FORMATS = [
   '.mp3', '.aac', '.wav', '.flac', '.ogg', '.m4a',
@@ -14,6 +22,9 @@ const SUPPORTED_FORMATS = [
 function App() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [activeView, setActiveView] = useState('playlist');
+  const [tagEditorTracks, setTagEditorTracks] = useState(null);
+  const [showLyrics, setShowLyrics] = useState(true);
 
   useEffect(() => {
     const handleDragOver = (e) => {
@@ -82,6 +93,10 @@ function App() {
     setIsLoading(false);
   };
 
+  const handleTagEditorSave = (tracks, tags) => {
+    console.log('Tags saved:', tracks.length, tags);
+  };
+
   return (
     <PlayerProvider>
       <PlaylistProvider>
@@ -100,12 +115,30 @@ function App() {
             </div>
           )}
           <div className="app-container">
-            <Sidebar />
+            <Sidebar activeView={activeView} onViewChange={setActiveView} />
             <main className="main-content">
-              <Playlist />
+              <div className="content-wrapper">
+                {activeView === 'playlist' && <Playlist onEditTags={setTagEditorTracks} />}
+                {activeView === 'library' && <Library onEditTags={setTagEditorTracks} />}
+              </div>
+              {showLyrics && <Lyrics />}
             </main>
           </div>
-          <Player />
+          <SpectrumVisualizer />
+          <Player 
+            onToggleMiniMode={() => window.electronAPI?.miniWindowOpen()}
+            showLyrics={showLyrics}
+            onToggleLyrics={() => setShowLyrics(!showLyrics)}
+            onEditTags={setTagEditorTracks}
+          />
+          
+          {tagEditorTracks && (
+            <TagEditor
+              tracks={Array.isArray(tagEditorTracks) ? tagEditorTracks : [tagEditorTracks]}
+              onClose={() => setTagEditorTracks(null)}
+              onSave={handleTagEditorSave}
+            />
+          )}
         </div>
       </PlaylistProvider>
     </PlayerProvider>

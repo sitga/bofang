@@ -1,8 +1,11 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const musicMetadata = require('music-metadata');
 
 let mainWindow;
+let miniWindow = null;
 
 const SUPPORTED_FORMATS = [
   '.mp3', '.aac', '.wav', '.flac', '.ogg', '.m4a',
@@ -345,6 +348,216 @@ ipcMain.on('open-file-dialog', async () => {
 
 ipcMain.on('open-folder-dialog', async () => {
   await openFolder();
+});
+
+const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
+const LIBRARY_PATH = path.join(app.getPath('userData'), 'library.json');
+
+async function loadConfig() {
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const data = await fs.promises.readFile(CONFIG_PATH, 'utf-8');
+      return JSON.parse(data);
+    }
+  } catch (err) {
+    console.error('Error loading config:', err);
+  }
+  return {
+    scanDirectories: [path.join(os.homedir(), 'Music')],
+    autoScan: true,
+    miniWindowOpacity: 90
+  };
+}
+
+async function saveConfig(config) {
+  try {
+    await fs.promises.writeFile(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving config:', err);
+  }
+}
+
+async function loadLibrary() {
+  try {
+    if (fs.existsSync(LIBRARY_PATH)) {
+      const data = await fs.promises.readFile(LIBRARY_PATH, 'utf-8');
+      return JSON.parse(data);
+    }
+  } catch (err) {
+    console.error('Error loading library:', err);
+  }
+  return { tracks: [], lastScan: null };
+}
+
+async function saveLibrary(library) {
+  try {
+    await fs.promises.writeFile(LIBRARY_PATH, JSON.stringify(library, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving library:', err);
+  }
+}
+
+ipcMain.handle('library-get-config', async () => {
+  return await loadConfig();
+});
+
+ipcMain.handle('library-save-config', async (event, config) => {
+  await saveConfig(config);
+  return true;
+});
+
+ipcMain.handle('library-scan', async () => {
+  const config = await loadConfig();
+  const library = await loadLibrary();
+  const allFiles = [];
+
+  for (const dir of config.scanDirectories) {
+    if (fs.existsSync(dir)) {
+      const files = await scanFolder(dir);
+      allFiles.push(...files);
+    }
+  }
+
+  const uniqueFiles = [...new Set(allFiles)];
+  const tracks = await processFiles(uniqueFiles);
+
+  for (const track of tracks) {
+    try {
+      const metadata = await musicMetadata.parseFile(track.path);
+      track.title = metadata.common.title || track.name;
+      track.artist = metadata.common.artist || '未知艺术家';
+      track.album = metadata.common.album || '未知专辑';
+      track.genre = metadata.common.genre ? metadata.common.genre.join(', ') : '未知流派';
+      track.year = metadata.common.year;
+      track.duration = metadata.format.duration;
+      track.cover = metadata.common.picture ? metadata.common.picture[0] : null;
+    } catch (err) {
+      track.artist = '未知艺术家';
+      track.album = '未知专辑';
+      track.genre = '未知流派';
+    }
+  }
+
+  library.tracks = tracks;
+  library.lastScan = Date.now();
+  await saveLibrary(library);
+
+  return library;
+});
+
+ipcMain.handle('library-get', async () => {
+  return await loadLibrary();
+});
+
+ipcMain.handle('lrc-read', async (event, filePath) => {
+  try {
+    const lrcPath = filePath.replace(path.extname(filePath), '.lrc');
+    if (fs.existsSync(lrcPath)) {
+      return await fs.promises.readFile(lrcPath, 'utf-8');
+    }
+  } catch (err) {
+    console.error('Error reading LRC:', err);
+  }
+  return null;
+});
+
+ipcMain.handle('id3-save', async (event, filePath, tags) => {
+  try {
+    const musicMetadata = require('music-metadata');
+    await musicMetadata.writeTags(filePath, {
+      common: {
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+        genre: tags.genre ? tags.genre.split(/[,，]/).map(g => g.trim()) : [],
+        year: tags.year ? parseInt(tags.year) : undefined
+      }
+    });
+    return { success: true };
+  } catch (err) {
+    console.error('Error writing ID3 tags:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+function createMiniWindow() {
+  if (miniWindow) {
+    miniWindow.focus();
+    return;
+  }
+
+  miniWindow = new BrowserWindow({
+    width: 320,
+    height: 120,
+    x: 10,
+    y: 10,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    skipTaskbar: true,
+    show: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+
+  miniWindow.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
+
+  miniWindow.once('ready-to-show', () => {
+    miniWindow.show();
+    mainWindow.hide();
+  });
+
+  miniWindow.on('closed', () => {
+    miniWindow = null;
+  });
+}
+
+function switchToMainWindow() {
+  if (miniWindow) {
+    miniWindow.close();
+    miniWindow = null;
+  }
+  mainWindow.show();
+}
+
+ipcMain.on('mini-window-open', () => {
+  createMiniWindow();
+});
+
+ipcMain.on('mini-window-close', () => {
+  switchToMainWindow();
+});
+
+ipcMain.on('mini-player-toggle', () => {
+  mainWindow.webContents.send('player-toggle');
+});
+
+ipcMain.on('mini-player-prev', () => {
+  mainWindow.webContents.send('player-prev');
+});
+
+ipcMain.on('mini-player-next', () => {
+  mainWindow.webContents.send('player-next');
+});
+
+ipcMain.on('mini-volume-change', (event, volume) => {
+  mainWindow.webContents.send('player-volume', volume);
+});
+
+ipcMain.on('mini-set-opacity', (event, opacity) => {
+  if (miniWindow) {
+    miniWindow.setOpacity(opacity / 100);
+  }
+});
+
+ipcMain.on('mini-set-click-through', (event, enabled) => {
+  if (miniWindow) {
+    miniWindow.setIgnoreMouseEvents(enabled, { forward: true });
+  }
 });
 
 app.whenReady().then(createWindow);

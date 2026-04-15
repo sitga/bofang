@@ -231,3 +231,28 @@
   color: var(--text-secondary);
   min-width: 35px;
 }
+
+.player-extra-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+}
+
+.extra-btn {
+  font-size: 16px;
+  color: var(--text-secondary);
+}
+
+.extra-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.mini-mode-btn {
+  background: linear-gradient(135deg, #4a4aff 0%, #6a6aff 100%);
+  color: #fff;
+}
+
+.mini-mode-btn:hover {
+  background: linear-gradient(135deg, #3a3adf 0%, #5a5aef 100%);
+}
